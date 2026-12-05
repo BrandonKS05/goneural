@@ -22,6 +22,7 @@ const (
 	elu       activationName = "elu"
 	softplus  activationName = "softplus"
 	selu      activationName = "selu"
+	softsign  activationName = "softsign"
 )
 
 // The SELU constants from Klambauer et al. (2017), derived so that mean 0,
@@ -52,6 +53,8 @@ func getActivationFromName(a activationName) Activation {
 		return Softplus()
 	case selu:
 		return SELU()
+	case softsign:
+		return Softsign()
 	default:
 		return Identity()
 	}
@@ -226,6 +229,26 @@ func Softplus() Activation {
 		},
 		FPrime: func(y float64) float64 {
 			return 1 - math.Exp(-y)
+		},
+	}
+}
+
+// Softsign squashes inputs into (-1, 1) like tanh, but with only a single
+// absolute value and one division -- no exponential -- so it is cheap to
+// evaluate: f(x) = x / (1 + |x|). It approaches its asymptotes polynomially
+// rather than exponentially, so it saturates more gently than tanh and keeps
+// a little more gradient alive far from zero. FPrime, per this package's
+// convention, receives the output y; since 1 + |x| = 1 / (1 - |y|), the
+// derivative 1/(1+|x|)^2 is just (1 - |y|)^2.
+func Softsign() Activation {
+	return Activation{
+		Name: softsign,
+		F: func(x float64) float64 {
+			return x / (1 + math.Abs(x))
+		},
+		FPrime: func(y float64) float64 {
+			d := 1 - math.Abs(y)
+			return d * d
 		},
 	}
 }
